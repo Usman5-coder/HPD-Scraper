@@ -56,7 +56,7 @@ project/
 ## 1️⃣ Clone Repository
 
 ```bash
-git clone https://github.com/yourusername/data-scraper-app.git
+git clone https://github.com/Usman5-coder/hpd-scraper.git
 cd data-scraper-app
 ```
 
@@ -190,22 +190,6 @@ playwright install
 
 ```bash
 pip install -r requirements.txt
-```
-
----
-
-# 📸 Screenshots
-
-Add your screenshots here:
-
-```bash
-assets/screenshots/
-```
-
-Example:
-
-```md
-![Dashboard](assets/screenshots/dashboard.png)
 ```
 
 ---
