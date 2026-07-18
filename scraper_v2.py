@@ -26,6 +26,7 @@ import logging
 import sys
 import time
 import threading
+import re
 from pathlib import Path
 
 import openpyxl
@@ -93,6 +94,21 @@ def load_workbook_rw(path: str):
             col_map[key] = max_col
             log.info("Added address column at col %d", max_col)
 
+    new_address_cols = [
+        "Head Officer Street Address",
+        "Head Officer Borough/City",
+        "Head Officer ZIP Code",
+        "Managing Agent Street Address",
+        "Managing Agent Borough/City",
+        "Managing Agent ZIP Code"
+    ]
+    for name in new_address_cols:
+        if name not in col_map:
+            max_col += 1
+            ws.cell(row=1, column=max_col, value=name)
+            col_map[name] = max_col
+            log.info("Added column '%s' at col %d", name, max_col)
+
     reg_col = col_map.get("RegistrationID", 1)
     data_rows = []
     for r in range(2, ws.max_row + 1):
@@ -120,6 +136,52 @@ def row_already_scraped(ws, row_num: int, col_map: dict) -> bool:
     return False
 
 
+def split_address(address: str) -> tuple:
+    """
+    Splits an address into (Street Address, Borough/City, ZIP Code).
+    Handles missing ZIP, extra commas, empty values.
+    """
+    if not address or not isinstance(address, str):
+        return "", "", ""
+        
+    parts = [p.strip() for p in address.split(',')]
+    parts = [p for p in parts if p]
+    
+    if not parts:
+        return "", "", ""
+        
+    if len(parts) == 1:
+        return parts[0], "", ""
+
+    zip_code = ""
+    borough = ""
+    street = ""
+    
+    last_part = parts[-1]
+    zip_match = re.search(r'\b(\d{5}(?:-\d{4})?)\b$', last_part)
+    
+    if zip_match:
+        zip_code = zip_match.group(1)
+        last_part = last_part[:zip_match.start()].strip()
+        last_part = re.sub(r'\bNY\s*$', '', last_part, flags=re.IGNORECASE).strip()
+        
+        if last_part:
+            parts[-1] = last_part
+        else:
+            parts.pop()
+            
+    if not parts:
+        return "", "", zip_code
+        
+    if len(parts) == 1:
+        return parts[0], "", zip_code
+        
+    borough = parts.pop()
+    street = ", ".join(parts)
+    
+    return street, borough, zip_code
+
+
 def write_row(ws, row_num: int, col_map: dict, data: dict):
     def put(key, val):
         col = col_map.get(key)
@@ -131,6 +193,16 @@ def write_row(ws, row_num: int, col_map: dict, data: dict):
     put("Managing Agent name", data.get("managing_agent", ""))
     put("_addr_head",          data.get("head_officer_address", ""))
     put("_addr_agent",         data.get("managing_agent_address", ""))
+
+    ho_street, ho_city, ho_zip = split_address(data.get("head_officer_address", ""))
+    put("Head Officer Street Address", ho_street)
+    put("Head Officer Borough/City", ho_city)
+    put("Head Officer ZIP Code", ho_zip)
+
+    ma_street, ma_city, ma_zip = split_address(data.get("managing_agent_address", ""))
+    put("Managing Agent Street Address", ma_street)
+    put("Managing Agent Borough/City", ma_city)
+    put("Managing Agent ZIP Code", ma_zip)
 
 
 # ──────────────────────────────────────────────────────────
